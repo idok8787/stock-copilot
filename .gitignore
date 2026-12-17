@@ -1,0 +1,41 @@
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+config/portfolio.yaml
+config/*.local.yaml
+config/*.local.json
+
+# Runtime data, SQLite databases & generated reports
+data/
+logs/
+workspace/exports/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.log
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# IDE & OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

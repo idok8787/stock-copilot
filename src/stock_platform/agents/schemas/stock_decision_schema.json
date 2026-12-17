@@ -1,0 +1,107 @@
+{
+  "type": "object",
+  "required": [
+    "verdict",
+    "verdict_label",
+    "executive_summary",
+    "dimension_ratings",
+    "scenarios",
+    "recent_catalysts",
+    "devils_advocate_risks"
+  ],
+  "properties": {
+    "verdict": {
+      "type": "string",
+      "enum": ["aggressive_buy", "scale_in_pullback", "hold_watch", "trim_or_avoid"]
+    },
+    "verdict_label": {
+      "type": "string",
+      "description": "簡短定調，例如：長多回檔・觀察支撐分批佈局"
+    },
+    "executive_summary": {
+      "type": "string",
+      "description": "3-5 句五維綜合總結，明確點出技術、籌碼、基本面、估值與近期消息的共振或矛盾"
+    },
+    "dimension_ratings": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": ["dimension", "label", "light", "summary"],
+        "properties": {
+          "dimension": {
+            "type": "string",
+            "enum": ["technical", "chips", "fundamentals", "valuation", "sentiment_news"]
+          },
+          "label": { "type": "string" },
+          "light": { "type": "string", "enum": ["green", "yellow", "red"] },
+          "summary": { "type": "string" }
+        }
+      }
+    },
+    "scenarios": {
+      "type": "object",
+      "required": ["pullback_buy", "breakout_buy", "exit_invalidation"],
+      "properties": {
+        "pullback_buy": {
+          "type": "object",
+          "required": ["title", "trigger_condition", "entry_zone", "stop_loss", "target_zone", "position_sizing", "rationale"],
+          "properties": {
+            "title": { "type": "string" },
+            "trigger_condition": { "type": "string" },
+            "entry_zone": { "type": "string" },
+            "stop_loss": { "type": "string" },
+            "target_zone": { "type": "string" },
+            "position_sizing": { "type": "string" },
+            "rationale": { "type": "string" }
+          }
+        },
+        "breakout_buy": {
+          "type": "object",
+          "required": ["title", "trigger_condition", "entry_zone", "stop_loss", "target_zone", "position_sizing", "rationale"],
+          "properties": {
+            "title": { "type": "string" },
+            "trigger_condition": { "type": "string" },
+            "entry_zone": { "type": "string" },
+            "stop_loss": { "type": "string" },
+            "target_zone": { "type": "string" },
+            "position_sizing": { "type": "string" },
+            "rationale": { "type": "string" }
+          }
+        },
+        "exit_invalidation": {
+          "type": "object",
+          "required": ["title", "price_invalidation", "chips_or_fundamental_invalidation", "action_plan"],
+          "properties": {
+            "title": { "type": "string" },
+            "price_invalidation": { "type": "string" },
+            "chips_or_fundamental_invalidation": { "type": "string" },
+            "action_plan": { "type": "string" }
+          }
+        }
+      }
+    },
+    "recent_catalysts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["date_hint", "grade", "impact", "headline", "detail", "source_url"],
+        "properties": {
+          "date_hint": { "type": "string" },
+          "grade": { "type": "string", "enum": ["A", "B", "C"] },
+          "impact": { "type": "string", "enum": ["positive", "negative", "neutral"] },
+          "headline": { "type": "string" },
+          "detail": { "type": "string" },
+          "source_url": { "type": "string" }
+        }
+      }
+    },
+    "devils_advocate_risks": {
+      "type": "array",
+      "minItems": 3,
+      "items": { "type": "string" },
+      "description": "反面風險檢核：最可能導致看錯或虧損的具體風險"
+    }
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "type": "object",
+  "required": [
+    "market_regime",
+    "regime_label",
+    "executive_summary",
+    "verified_events",
+    "filtered_noise",
+    "tw_sector_impacts",
+    "upcoming_calendar"
+  ],
+  "properties": {
+    "market_regime": {
+      "type": "string",
+      "enum": ["risk_on", "cautious_mixed", "risk_off"]
+    },
+    "regime_label": {
+      "type": "string",
+      "description": "簡短定調，例如：鷹派壓力升溫・防禦為主"
+    },
+    "executive_summary": {
+      "type": "string",
+      "description": "3-5 句今日全球總經與美台股市連動總結（必須對照真實費半/美債/VIX數據）"
+    },
+    "verified_events": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 9,
+      "items": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "grade",
+          "category",
+          "impact",
+          "title",
+          "verified_fact",
+          "expectation_gap",
+          "affected_tw_themes",
+          "verification_note",
+          "sources"
+        ],
+        "properties": {
+          "event_id": { "type": "string" },
+          "grade": { "type": "string", "enum": ["A", "B", "C"] },
+          "category": { "type": "string", "enum": ["fed_policy", "macro_data", "ai_semi", "geopolitics", "taiwan_market"] },
+          "impact": { "type": "string", "enum": ["bullish", "bearish", "mixed", "neutral"] },
+          "title": { "type": "string" },
+          "verified_fact": { "type": "string" },
+          "expectation_gap": { "type": "string", "description": "實際結果 vs 市場預期落差，或與美債/費半價格反應的對照" },
+          "affected_tw_themes": { "type": "array", "items": { "type": "string" } },
+          "verification_note": { "type": "string", "description": "為何判定為 Grade A / B / C 的查核依據" },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["name", "url"],
+              "properties": {
+                "name": { "type": "string" },
+                "url": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "filtered_noise": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "required": ["item_id", "headline", "reason"],
+        "properties": {
+          "item_id": { "type": "string" },
+          "headline": { "type": "string" },
+          "reason": { "type": "string", "description": "剔除原因：重複轉貼 / 標題黨情緒渲染 / 無新增實質資訊 / 未證實單一傳聞" }
+        }
+      }
+    },
+    "tw_sector_impacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["theme", "direction", "reason"],
+        "properties": {
+          "theme": { "type": "string" },
+          "direction": { "type": "string", "enum": ["positive", "negative", "watch"] },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "upcoming_calendar": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["date", "event", "importance", "watch_focus"],
+        "properties": {
+          "date": { "type": "string" },
+          "event": { "type": "string" },
+          "importance": { "type": "string", "enum": ["high", "medium"] },
+          "watch_focus": { "type": "string" }
+        }
+      }
+    }
+  }
+}

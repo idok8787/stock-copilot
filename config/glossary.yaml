@@ -1,0 +1,15 @@
+# 股癌 / 台美股專有名詞校正與別名對照表 (v0.1)
+# 可隨時擴充，用於前處理修正語音辨識誤字與正規化代號
+
+replacements:
+  "扣握斯": "CoWoS"
+  "口握斯": "CoWoS"
+  "帕蘭泰爾": "Palantir"
+  "台積": "台積電"
+
+ticker_aliases:
+  "2330": ["台積電", "GG", "TSMC"]
+  "PLTR": ["Palantir", "帕蘭泰爾"]
+  "AMD": ["AMD", "超微", "蘇媽"]
+  "NVDA": ["輝達", "老黃", "NVIDIA"]
+  "TSM": ["台積電ADR", "TSM"]

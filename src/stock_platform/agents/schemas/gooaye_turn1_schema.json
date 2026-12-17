@@ -1,0 +1,77 @@
+{
+  "type": "object",
+  "required": [
+    "executive_summary",
+    "highlights",
+    "sections",
+    "stock_analyses",
+    "investment_takeaways"
+  ],
+  "properties": {
+    "executive_summary": {
+      "type": "string",
+      "description": "3-5 句全集總覽，涵蓋盤面體感、核心產業主軸與重點 QA"
+    },
+    "highlights": {
+      "type": "array",
+      "items": { "type": "string" },
+      "minItems": 3,
+      "maxItems": 8,
+      "description": "最重要的市場觀察、題材或心法，每條結尾附對應段號如 [S2]"
+    },
+    "sections": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["section_id", "title", "category", "summary_bullets", "start_paragraph", "end_paragraph"],
+        "properties": {
+          "section_id": { "type": "string", "description": "S1, S2, S3..." },
+          "title": { "type": "string" },
+          "category": { "type": "string", "enum": ["macro", "stock_industry", "qa", "lifestyle"] },
+          "summary_bullets": { "type": "array", "items": { "type": "string" } },
+          "start_paragraph": { "type": "string", "description": "如 P04" },
+          "end_paragraph": { "type": "string", "description": "如 P11" }
+        }
+      }
+    },
+    "stock_analyses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "ticker",
+          "market",
+          "origin",
+          "stance",
+          "thesis",
+          "watch_triggers",
+          "evidence_quote",
+          "section_ref",
+          "paragraph_ref"
+        ],
+        "properties": {
+          "name": { "type": "string" },
+          "ticker": { "type": ["string", "null"] },
+          "market": { "type": "string", "enum": ["TW", "US", "THEME", "MACRO"] },
+          "origin": { "type": "string", "enum": ["direct_mention", "ai_inferred"] },
+          "stance": {
+            "type": "string",
+            "enum": ["bullish", "cautious_bullish", "neutral", "cautious_bearish", "bearish", "mention_only"]
+          },
+          "thesis": { "type": "string" },
+          "watch_triggers": { "type": "array", "items": { "type": "string" } },
+          "evidence_quote": { "type": "string" },
+          "section_ref": { "type": "string" },
+          "paragraph_ref": { "type": "string" }
+        }
+      }
+    },
+    "investment_takeaways": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "整理成可執行的研究思考與觀察清單（非投資建議）"
+    }
+  }
+}

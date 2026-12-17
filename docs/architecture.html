@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>私人台股投資情報平台 × AGY 助理 — 完整系統架構 (v1.0)</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --surface-alt: #f0f4fa;
+      --border: #dde5f0;
+      --text: #162033;
+      --text-muted: #55657d;
+      --accent: #2563eb;
+      --accent-soft: #dbeafe;
+      --teal: #0d9488;
+      --teal-soft: #ccfbf1;
+      --amber: #d97706;
+      --amber-soft: #fef3c7;
+      --purple: #7c3aed;
+      --purple-soft: #ede9fe;
+      --rose: #e11d48;
+      --rose-soft: #ffe4e6;
+      --green: #15803d;
+      --green-soft: #dcfce7;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+    }
+
+    [data-theme="dark"] {
+      --bg: #090f1d;
+      --surface: #10192d;
+      --surface-alt: #16223b;
+      --border: #243454;
+      --text: #e6edf7;
+      --text-muted: #94a3b8;
+      --accent: #60a5fa;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --teal: #2dd4bf;
+      --teal-soft: rgba(20, 184, 166, 0.16);
+      --amber: #fbbf24;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --purple: #a78bfa;
+      --purple-soft: rgba(139, 92, 246, 0.16);
+      --rose: #fb7185;
+      --rose-soft: rgba(244, 63, 94, 0.16);
+      --green: #4ade80;
+      --green-soft: rgba(34, 197, 94, 0.16);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      --code-bg: #060b14;
+      --code-text: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(12px);
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+    .b-green { background: var(--green-soft); color: var(--green); }
+    .b-blue { background: var(--accent-soft); color: var(--accent); }
+    .b-amber { background: var(--amber-soft); color: var(--amber); }
+    .b-purple { background: var(--purple-soft); color: var(--purple); }
+    .b-teal { background: var(--teal-soft); color: var(--teal); }
+    .b-rose { background: var(--rose-soft); color: var(--rose); }
+
+    .nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .nav a {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 13px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav a:hover { background: var(--surface-alt); color: var(--text); }
+
+    .theme-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .wrap { max-width: 1240px; margin: 0 auto; padding: 28px 20px 64px; }
+
+    .hero {
+      background: linear-gradient(135deg, var(--surface) 0%, var(--surface-alt) 100%);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
+      box-shadow: var(--shadow);
+      margin-bottom: 24px;
+    }
+    .hero h1 { font-size: 26px; margin: 10px 0 8px; line-height: 1.3; }
+    .hero p { color: var(--text-muted); max-width: 880px; font-size: 14.5px; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .kpi .label { font-size: 11.5px; color: var(--text-muted); margin-bottom: 4px; }
+    .kpi .val { font-size: 19px; font-weight: 800; }
+    .kpi .sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+      margin-bottom: 22px;
+    }
+    .section h2 {
+      font-size: 19px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .section .lead { color: var(--text-muted); font-size: 13.5px; margin-bottom: 18px; }
+
+    .svg-box {
+      width: 100%;
+      overflow-x: auto;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .svg-box svg { display: block; min-width: 1040px; width: 100%; height: auto; }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .card h3 { font-size: 15px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .card p, .card li { font-size: 13px; color: var(--text-muted); }
+    .card ul { padding-left: 18px; margin-top: 6px; }
+    .card li { margin-bottom: 4px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-alt);
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+    .table-wrap { overflow-x: auto; }
+
+    code {
+      font-family: "Cascadia Code", Consolas, ui-monospace, monospace;
+      font-size: 12px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    .flow-steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .step-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--accent);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .step-num { font-size: 11px; font-weight: 800; color: var(--accent); text-transform: uppercase; }
+    .step-title { font-size: 14px; font-weight: 700; margin: 4px 0; }
+    .step-desc { font-size: 12.5px; color: var(--text-muted); }
+
+    footer {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 12px;
+      margin-top: 24px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span>📈 私人台股投資情報平台 × AGY 助理</span>
+        <span class="badge b-green">v1.0 完整實裝版</span>
+      </div>
+      <nav class="nav">
+        <a href="#overview">全景圖</a>
+        <a href="#lifecycle">DC 請求生命週期</a>
+        <a href="#tiers">分級省額度</a>
+        <a href="#phases">四大分析管線</a>
+        <a href="#mcp">13 項 MCP 工具</a>
+        <a href="#ops">開機常駐與安全</a>
+        <button class="theme-btn" onclick="toggleTheme()">切換深淺色</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <span class="badge b-blue">本機全功能運行中 · Approach B (Host agy.exe) · 零額外 API 儲值</span>
+      <h1>五層式本機投資情報引擎架構總覽</h1>
+      <p>
+        以<strong>「確定性數據 0 Token 計算 ＋ 最小權限本機 <code>agy.exe</code> 分級推理 ＋ 手機 Discord 即時軌跡/額度監測/HTML 交付」</strong>為核心，
+        將股癌 Podcast、台股 30 板塊資金潮汐、期權融資與集保千張大戶、獨立 K 線決策、總經去雜訊早報整合在單一 SQLite 知識庫與 13 項 MCP 工具中。
+      </p>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="label">開機自動常駐</div>
+          <div class="val">2 Daemons</div>
+          <div class="sub">Dashboard (:8787) + Discord Bot</div>
+        </div>
+        <div class="kpi">
+          <div class="label">統一能力註冊表</div>
+          <div class="val">13 MCP Tools</div>
+          <div class="sub">stock-platform (stdio 按需喚起)</div>
+        </div>
+        <div class="kpi">
+          <div class="label">模型分級省額度</div>
+          <div class="val">3+1 Tiers</div>
+          <div class="sub">Hydrogen / Neon / Claude 獨立池</div>
+        </div>
+        <div class="kpi">
+          <div class="label">台股板塊 & 籌碼</div>
+          <div class="val">30 Themes · 21d</div>
+          <div class="sub">TWSE+TPEX+TAIFEX+TDCC 0 Token</div>
+        </div>
+        <div class="kpi">
+          <div class="label">本機統一儲存</div>
+          <div class="val">SQLite WAL</div>
+          <div class="sub">data/stock_platform.db + FTS5</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="overview">
+      <h2>1. 系統全景架構圖 <span class="badge b-teal">5 Layers</span></h2>
+      <p class="lead">由上而下分為：開機維運層 → 對外互動層（Discord / Web）→ AGY 分級路由與 MCP 層 → 四大業務分析管線 → 本機 SQLite 與免費資料源。</p>
+      <div class="svg-box">
+        <svg viewBox="0 0 1120 710" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft JhengHei, Segoe UI, sans-serif">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#60a5fa" />
+            </marker>
+            <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#2dd4bf" />
+            </marker>
+            <marker id="arr-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+            </marker>
+          </defs>
+
+          <!-- Background Layer Bands -->
+          <rect x="14" y="14" width="1092" height="92" rx="12" fill="rgba(245,158,11,0.08)" stroke="#d97706" stroke-dasharray="5 4"/>
+          <text x="28" y="34" fill="#fbbf24" font-size="12" font-weight="700">OPS · Windows 開機自動常駐層 (Startup VBS + Supervisor)</text>
+
+          <rect x="14" y="122" width="1092" height="122" rx="12" fill="rgba(59,130,246,0.08)" stroke="#3b82f6"/>
+          <text x="28" y="142" fill="#60a5fa" font-size="12" font-weight="700">LAYER 1 · 對外互動與呈現層（手機 Discord + 本機瀏覽器總覽）</text>
+
+          <rect x="14" y="260" width="1092" height="148" rx="12" fill="rgba(139,92,246,0.08)" stroke="#8b5cf6"/>
+          <text x="28" y="280" fill="#a78bfa" font-size="12" font-weight="700">LAYER 2 · AGY 分級模型路由、最小權限控制與統一能力層 (MCP)</text>
+
+          <rect x="14" y="424" width="1092" height="146" rx="12" fill="rgba(20,184,166,0.08)" stroke="#14b8a6"/>
+          <text x="28" y="444" fill="#2dd4bf" font-size="12" font-weight="700">LAYER 3 · 四大業務分析管線（確定性 0-Token 計算 + AGY 深度整理）</text>
+
+          <rect x="14" y="586" width="1092" height="110" rx="12" fill="rgba(34,197,94,0.08)" stroke="#22c55e"/>
+          <text x="28" y="606" fill="#4ade80" font-size="12" font-weight="700">LAYER 4 · 本機單庫儲存、靜態互動報表與免費公開資料源</text>
+
+          <!-- OPS Boxes -->
+          <rect x="34" y="46" width="320" height="46" rx="8" fill="#16223b" stroke="#fbbf24"/>
+          <text x="50" y="66" fill="#e6edf7" font-size="13" font-weight="700">Startup/StockPlatformAutoStart.vbs</text>
+          <text x="50" y="83" fill="#94a3b8" font-size="11">開機無黑視窗啟動 (--boot 等 8s 網路就緒)</text>
+
+          <rect x="394" y="46" width="360" height="46" rx="8" fill="#16223b" stroke="#fbbf24"/>
+          <text x="410" y="66" fill="#e6edf7" font-size="13" font-weight="700">scripts/run_platform_services.py (Supervisor)</text>
+          <text x="410" y="83" fill="#94a3b8" font-size="11">Named Mutex 單實例 · 崩潰退避重啟 · 5MB UTF-8 輪替 Log</text>
+
+          <rect x="794" y="46" width="292" height="46" rx="8" fill="#16223b" stroke="#64748b"/>
+          <text x="810" y="66" fill="#e6edf7" font-size="13" font-weight="700">一鍵管理 (.bat) / Backlog TODO</text>
+          <text x="810" y="83" fill="#94a3b8" font-size="11">status / restart / stop · 未來 Cloudflare Tunnel</text>
+
+          <!-- Layer 1 Boxes -->
+          <rect x="34" y="154" width="530" height="78" rx="10" fill="#16223b" stroke="#60a5fa" stroke-width="1.5"/>
+          <text x="50" y="176" fill="#e6edf7" font-size="14" font-weight="700">Discord Bot (feijei_bot · Gateway WebSocket)</text>
+          <text x="50" y="195" fill="#94a3b8" font-size="11.5">• 0-Token 秒回：!flow / !margin / !kline / !chips / !html / !raw / !usage / !mode / !trace</text>
+          <text x="50" y="212" fill="#94a3b8" font-size="11.5">• 自然語言：每頻道 --resume 記憶 · 即時軌跡 Embed · 底部額度帳單 · [[ATTACH]] .html</text>
+
+          <rect x="596" y="154" width="286" height="78" rx="10" fill="#16223b" stroke="#60a5fa"/>
+          <text x="612" y="176" fill="#e6edf7" font-size="14" font-weight="700">本機一鍵總覽儀表板 (:8787)</text>
+          <text x="612" y="195" fill="#94a3b8" font-size="11.5">http://127.0.0.1:8787/</text>
+          <text x="612" y="212" fill="#94a3b8" font-size="11.5">集中瀏覽潮汐 / 早報 / 股癌 / 個股 / Exports</text>
+
+          <rect x="904" y="154" width="182" height="78" rx="10" fill="#16223b" stroke="#64748b" stroke-dasharray="4 3"/>
+          <text x="918" y="176" fill="#cbd5e1" font-size="13" font-weight="700">[TODO] 遠端通道</text>
+          <text x="918" y="195" fill="#94a3b8" font-size="11">Cloudflare Tunnel</text>
+          <text x="918" y="212" fill="#94a3b8" font-size="11">Meta Muse Remote MCP</text>
+
+          <!-- Layer 2 Boxes -->
+          <rect x="34" y="292" width="300" height="104" rx="10" fill="#16223b" stroke="#a78bfa"/>
+          <text x="48" y="313" fill="#e6edf7" font-size="13.5" font-weight="700">ModelPolicy 分級路由 + Quota 監測</text>
+          <text x="48" y="332" fill="#94a3b8" font-size="11">• Tier 1 Text: gemini-4-hydrogen-low</text>
+          <text x="48" y="348" fill="#94a3b8" font-size="11">• Tier 2 Chat: gemini-4-hydrogen-medium</text>
+          <text x="48" y="364" fill="#94a3b8" font-size="11">• Tier 3 Decision: gemini-4-neon-medium</text>
+          <text x="48" y="380" fill="#c4b5fd" font-size="11">• 獨立池: claude-sonnet-5-5-medium (100%)</text>
+
+          <rect x="358" y="292" width="356" height="104" rx="10" fill="#16223b" stroke="#a78bfa" stroke-width="1.5"/>
+          <text x="372" y="313" fill="#e6edf7" font-size="13.5" font-weight="700">本機 agy.exe (Approach B · 個人帳號額度)</text>
+          <text x="372" y="332" fill="#94a3b8" font-size="11">• --output-format stream-json (即時步驟/工具事件)</text>
+          <text x="372" y="348" fill="#94a3b8" font-size="11">• --settings config/agy_mcp_settings.json (最小權限)</text>
+          <text x="372" y="364" fill="#94a3b8" font-size="11">• 工作目錄: workspace/ + discord-html-report Skill</text>
+          <text x="372" y="380" fill="#94a3b8" font-size="11">• 前後 agy usage 快照差值 + Quota Guard 保護</text>
+
+          <rect x="738" y="292" width="348" height="104" rx="10" fill="#16223b" stroke="#2dd4bf" stroke-width="1.5"/>
+          <text x="752" y="313" fill="#e6edf7" font-size="13.5" font-weight="700">CapabilityRegistry × Stdio MCP Server</text>
+          <text x="752" y="332" fill="#94a3b8" font-size="11">scripts/run_mcp_server.py (名稱: stock-platform)</text>
+          <text x="752" y="348" fill="#94a3b8" font-size="11">• 單一能力註冊表 (13 項工具)，不重複寫業務邏輯</text>
+          <text x="752" y="364" fill="#94a3b8" font-size="11">• 同時服務 Discord 0-Token 指令與 agy.exe MCP 調用</text>
+          <text x="752" y="380" fill="#5eead4" font-size="11">• 寫入僅限 watchlist 與 workspace/exports/*.html</text>
+
+          <!-- Layer 3 Boxes (Phases 1-4) -->
+          <rect x="34" y="456" width="250" height="100" rx="10" fill="#16223b" stroke="#2dd4bf"/>
+          <text x="48" y="476" fill="#2dd4bf" font-size="11.5" font-weight="700">PHASE 1 · 股癌輿情 (Tier 1)</text>
+          <text x="48" y="495" fill="#e6edf7" font-size="12.5" font-weight="700">4 層單 Session 深度分析</text>
+          <text x="48" y="513" fill="#94a3b8" font-size="11">• whatmkreallysaid + 詞典校正</text>
+          <text x="48" y="528" fill="#94a3b8" font-size="11">• [P01..Pxx] 錨點可展開原文</text>
+          <text x="48" y="543" fill="#94a3b8" font-size="11">• Threads/社群比對 + FTS5 檢索</text>
+
+          <rect x="302" y="456" width="260" height="100" rx="10" fill="#16223b" stroke="#2dd4bf"/>
+          <text x="316" y="476" fill="#4ade80" font-size="11.5" font-weight="700">PHASE 2 &amp; 2.5 · 資金流 (0 Token)</text>
+          <text x="316" y="495" fill="#e6edf7" font-size="12.5" font-weight="700">30 板塊潮汐 v2 + 籌碼全景</text>
+          <text x="316" y="513" fill="#94a3b8" font-size="11">• 上市櫃 30 細分板塊 + 21日動畫</text>
+          <text x="316" y="528" fill="#94a3b8" font-size="11">• TAIFEX 外資期貨 / 散戶小台 / P/C</text>
+          <text x="316" y="543" fill="#94a3b8" font-size="11">• 個股融資借券 · TDCC大戶 · 20MA廣度</text>
+
+          <rect x="580" y="456" width="252" height="100" rx="10" fill="#16223b" stroke="#a78bfa"/>
+          <text x="594" y="476" fill="#c4b5fd" font-size="11.5" font-weight="700">PHASE 3 · 個股決策 (0T + Tier 3)</text>
+          <text x="594" y="495" fill="#e6edf7" font-size="12.5" font-weight="700">獨立 K 線 + 5 維度進出場</text>
+          <text x="594" y="513" fill="#94a3b8" font-size="11">• 獨立 K 線引擎 (SVG + 價位/R:R)</text>
+          <text x="594" y="528" fill="#94a3b8" font-size="11">• FinMind 營收財報 + TWSE 估值</text>
+          <text x="594" y="543" fill="#94a3b8" font-size="11">• Neon 綜合 If-Then 進出場決策</text>
+
+          <rect x="850" y="456" width="236" height="100" rx="10" fill="#16223b" stroke="#2dd4bf"/>
+          <text x="864" y="476" fill="#2dd4bf" font-size="11.5" font-weight="700">PHASE 4 · 總經早報 (Tier 1)</text>
+          <text x="864" y="495" fill="#e6edf7" font-size="12.5" font-weight="700">Fed / 總經去雜訊查證</text>
+          <text x="864" y="513" fill="#94a3b8" font-size="11">• SOX/TSM ADR/美債/VIX 快照</text>
+          <text x="864" y="528" fill="#94a3b8" font-size="11">• 多源 RSS 去重 + Grade A/B/C</text>
+          <text x="864" y="543" fill="#94a3b8" font-size="11">• 剔除標題黨並對應台股板塊</text>
+
+          <!-- Layer 4 Boxes -->
+          <rect x="34" y="618" width="356" height="64" rx="10" fill="#16223b" stroke="#4ade80"/>
+          <text x="48" y="639" fill="#e6edf7" font-size="13" font-weight="700">SQLite WAL (data/stock_platform.db)</text>
+          <text x="48" y="657" fill="#94a3b8" font-size="11">gooaye_* (FTS5) · tw_* (板塊/期權/融資/集保) · macro_briefs</text>
+          <text x="48" y="672" fill="#94a3b8" font-size="11">watchlist · channel_sessions · usage_logs</text>
+
+          <rect x="410" y="618" width="290" height="64" rx="10" fill="#16223b" stroke="#4ade80"/>
+          <text x="424" y="639" fill="#e6edf7" font-size="13" font-weight="700">離線互動 HTML 報表庫</text>
+          <text x="424" y="657" fill="#94a3b8" font-size="11">data/reports/{tw_flow,macro,stocks,ep*.html}</text>
+          <text x="424" y="672" fill="#94a3b8" font-size="11">workspace/exports/*.html (DC 沙盒匯出)</text>
+
+          <rect x="720" y="618" width="366" height="64" rx="10" fill="#16223b" stroke="#64748b"/>
+          <text x="734" y="639" fill="#e6edf7" font-size="13" font-weight="700">免費公開資料源（全實測可用）</text>
+          <text x="734" y="657" fill="#94a3b8" font-size="11">whatmkreallysaid · TWSE · TPEX · TAIFEX · TDCC OpenData</text>
+          <text x="734" y="672" fill="#94a3b8" font-size="11">FinMind Free · Yahoo Finance · Fed / CNBC / Yahoo TW RSS</text>
+
+          <!-- Arrows -->
+          <line x1="354" y1="69" x2="390" y2="69" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#arr-a)"/>
+          <path d="M 520 92 L 520 112 L 300 112 L 300 150" fill="none" stroke="#fbbf24" stroke-width="1.6" marker-end="url(#arr-a)"/>
+          <path d="M 620 92 L 620 112 L 738 112 L 738 150" fill="none" stroke="#fbbf24" stroke-width="1.6" marker-end="url(#arr-a)"/>
+
+          <line x1="184" y1="232" x2="184" y2="288" stroke="#60a5fa" stroke-width="1.8" marker-end="url(#arr)"/>
+          <path d="M 500 232 L 500 248 L 860 248 L 860 288" fill="none" stroke="#2dd4bf" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arr-g)"/>
+          <line x1="334" y1="344" x2="354" y2="344" stroke="#60a5fa" stroke-width="1.8" marker-end="url(#arr)"/>
+          <line x1="714" y1="344" x2="734" y2="344" stroke="#2dd4bf" stroke-width="1.8" marker-end="url(#arr-g)" marker-start="url(#arr-g)"/>
+
+          <path d="M 912 396 L 912 414 L 160 414 L 160 452" fill="none" stroke="#2dd4bf" stroke-width="1.5" marker-end="url(#arr-g)"/>
+          <line x1="432" y1="414" x2="432" y2="452" stroke="#2dd4bf" stroke-width="1.5" marker-end="url(#arr-g)"/>
+          <line x1="706" y1="414" x2="706" y2="452" stroke="#2dd4bf" stroke-width="1.5" marker-end="url(#arr-g)"/>
+          <path d="M 912 414 L 968 414 L 968 452" fill="none" stroke="#2dd4bf" stroke-width="1.5" marker-end="url(#arr-g)"/>
+
+          <line x1="212" y1="556" x2="212" y2="614" stroke="#2dd4bf" stroke-width="1.4" marker-end="url(#arr-g)"/>
+          <line x1="520" y1="556" x2="520" y2="614" stroke="#2dd4bf" stroke-width="1.4" marker-end="url(#arr-g)"/>
+          <line x1="900" y1="614" x2="900" y2="560" stroke="#60a5fa" stroke-width="1.4" marker-end="url(#arr)"/>
+        </svg>
+      </div>
+    </section>
+
+    <section class="section" id="lifecycle">
+      <h2>2. Discord 每一句訊息的完整執行生命週期 <span class="badge b-blue">即時追蹤 + 額度監測</span></h2>
+      <p class="lead">當你在手機 Discord 送出一句自然語言問題時，背後走過 6 個透明、可控、低耗能步驟：</p>
+      <div class="flow-steps">
+        <div class="step-box">
+          <div class="step-num">Step 1 · 路由判斷</div>
+          <div class="step-title">快指令 vs 分級模型</div>
+          <div class="step-desc"><code>!flow / !kline / !html</code> 等直接 0 Token 秒回；自然語言依模式（<code>auto/fast/deep/claude</code>）與決策關鍵字選出模型。</div>
+        </div>
+        <div class="step-box">
+          <div class="step-num">Step 2 · 事前快照</div>
+          <div class="step-title">Quota Guard 保護</div>
+          <div class="step-desc">讀取對應額度池（Gemini 或 Claude/GPT）的 <code>agy usage</code> 事前百分比；低於安全下限即擋下並提醒改用 0-Token 指令或切池。</div>
+        </div>
+        <div class="step-box">
+          <div class="step-num">Step 3 · 串流執行</div>
+          <div class="step-title">agy.exe stream-json</div>
+          <div class="step-desc">帶入頻道 <code>--resume</code> Session ID、最小權限 <code>--settings</code> 與 <code>workspace/</code>，啟動串流輸出每一個推理與工具步驟。</div>
+        </div>
+        <div class="step-box">
+          <div class="step-num">Step 4 · 即時卡片</div>
+          <div class="step-title">動態軌跡 Embed</div>
+          <div class="step-desc">每 ~1.3 秒原位更新藍色進度卡，即時亮出呼叫的 MCP 工具、參數、展開行數、Skill 與網路查證，完成轉綠卡。</div>
+        </div>
+        <div class="step-box">
+          <div class="step-num">Step 5 · 事後對帳</div>
+          <div class="step-title">額度差值 + SQLite</div>
+          <div class="step-desc">再次快照 <code>agy usage</code> 算出 5h/週扣減 %，寫入 <code>usage_logs</code> 並計算今日 DC 累計題數與 Token。</div>
+        </div>
+        <div class="step-box">
+          <div class="step-num">Step 6 · 交付手機</div>
+          <div class="step-title">回覆 + 帳單 + HTML</div>
+          <div class="step-desc">攔截安全白名單 <code>[[ATTACH]]</code> 上傳 <code>.html</code> 附件，文末附上「📊 本次額度消耗」帳單。</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="tiers">
+      <h2>3. 分級模型路由與雙額度池策略 <span class="badge b-purple">省額度核心</span></h2>
+      <p class="lead">集中管理於 <code>src/stock_platform/agents/model_policy.py</code> 與 <code>.env</code>，支援同一個 Discord Session 無縫中途切換模型。</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>層級</th>
+              <th>.env 參數</th>
+              <th>預設模型</th>
+              <th>額度池</th>
+              <th>使用場景與觸發方式</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="badge b-green">0 Token</span></td>
+              <td>—</td>
+              <td>純 Python 確定性引擎</td>
+              <td>免費</td>
+              <td><code>!flow</code>、<code>!margin</code>、<code>!kline</code>、<code>!chips</code>、<code>!html</code>、<code>!raw</code>、<code>!usage</code>、<code>!mode</code>、<code>!trace</code>、<code>!watchlist</code></td>
+            </tr>
+            <tr>
+              <td><span class="badge b-teal">Tier 1 文本</span></td>
+              <td><code>AGY_MODEL_TEXT</code></td>
+              <td><code>gemini-4-hydrogen-low</code></td>
+              <td>Gemini Models</td>
+              <td>股癌逐字稿分段摘要與輿情比對、每日總經 RSS 去雜訊、盤後資金流簡評、DC <code>!fast</code> / <code>!mode fast</code></td>
+            </tr>
+            <tr>
+              <td><span class="badge b-blue">Tier 2 日常</span></td>
+              <td><code>AGY_MODEL_CHAT</code></td>
+              <td><code>gemini-4-hydrogen-medium</code></td>
+              <td>Gemini Models</td>
+              <td>Discord 預設 <code>auto</code> 模式的日常提問、資料交叉查詢、報表匯出</td>
+            </tr>
+            <tr>
+              <td><span class="badge b-purple">Tier 3 決策</span></td>
+              <td><code>AGY_MODEL_DECISION</code></td>
+              <td><code>gemini-4-neon-medium</code></td>
+              <td>Gemini Models</td>
+              <td>個股 5 維度進出場決策管線、DC <code>!deep</code>、或 <code>auto</code> 偵測到決策/買點/停損/整理關鍵字自動單輪升級</td>
+            </tr>
+            <tr>
+              <td><span class="badge b-amber">獨立額度池</span></td>
+              <td><code>AGY_MODEL_CLAUDE</code></td>
+              <td><code>claude-sonnet-5-5-medium</code></td>
+              <td>Claude &amp; GPT</td>
+              <td>DC <code>!claude &lt;問題&gt;</code> 或 <code>!mode claude</code>（與 Gemini 額度池分開計算，互不擠佔）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" id="phases">
+      <h2>4. 四大業務分析管線與資料流 <span class="badge b-teal">Phase 1 ~ 4 + 2.5</span></h2>
+      <div class="cards">
+        <div class="card">
+          <h3>Phase 1 · 股癌輿情引擎 <span class="badge b-teal">Tier 1</span></h3>
+          <p><code>scripts/run_gooaye_pipeline.py</code></p>
+          <ul>
+            <li>爬取 <code>whatmkreallysaid.com</code> 逐字稿，過濾業配並套用 <code>config/glossary.yaml</code> 詞典校正。</li>
+            <li>每段加上不可篡改錨點 <code>[P01..Pxx]</code> 寫入 SQLite + FTS5（含中文 <code>LIKE</code> 備援）。</li>
+            <li>單 Session 2-Turn：Turn 1 產出摘要、主題分段、標的立場；Turn 2 搜尋 Threads/網路討論做一致性比對。</li>
+            <li>輸出可展開未改寫原文的離線互動 HTML（<code>data/reports/ep*_report.html</code>）。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Phase 2 &amp; 2.5 · 台股資金潮汐 v2 <span class="badge b-green">0 Token</span></h3>
+          <p><code>scripts/run_tw_money_flow.py</code></p>
+          <ul>
+            <li>整合 TWSE + TPEX 每日行情、三大法人、融資融券，自建 <code>config/tw_themes.yaml</code> <strong>30 大實戰細分板塊</strong>。</li>
+            <li>內建 <strong>21 日板塊潮汐動畫重播</strong>、土洋同買／對作偵測。</li>
+            <li>Phase 2.5 深化：TAIFEX 外資大台空單、散戶小台多空比、P/C Ratio、全市場 20MA 廣度（拉積盤偵測）、個股融資/借券、TDCC 每週千張大戶。</li>
+            <li>輸出 <code>data/reports/tw_flow/latest.html</code>（選加 <code>--with-ai</code> 才會用 Tier 1 寫簡評）。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Phase 3 · 獨立 K 線與 5 維度決策 <span class="badge b-purple">0T + Tier 3</span></h3>
+          <p><code>scripts/analyze_kline.py</code> · <code>run_stock_decision.py</code></p>
+          <ul>
+            <li><strong>獨立 K 線引擎（0 Token）</strong>：可獨立外部呼叫，產出 SVG 互動 K 線圖、均線排列、RSI/KD/MACD、型態與客觀價位框（拉回區／停損／突破／R:R）。</li>
+            <li><strong>5 維度資料聚合</strong>：K 線 + FinMind 月營收/財報 + TWSE 估值 + 法人/融資/借券/TDCC 千張大戶 + 股癌歷期提及。</li>
+            <li>交由 Tier 3（<code>neon-medium</code>）產出 If-Then 進出場劇本與反方風險 HTML（<code>data/reports/stocks/</code>）。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Phase 4 · 每日總經 &amp; Fed 早報 <span class="badge b-teal">Tier 1</span></h3>
+          <p><code>scripts/run_macro_brief.py</code></p>
+          <ul>
+            <li>先抓客觀定價基準（費半 SOX、TSM ADR、美債 10Y、DXY、VIX、台幣匯率）。</li>
+            <li>拉取 Fed 官方、CNBC、Yahoo 財經 RSS 並確定性去重。</li>
+            <li>交由 Tier 1（<code>hydrogen-low</code>）聚類 5–8 個核心事件、強制標註 <strong>Grade A/B/C 可信度</strong>、列出剔除的標題黨雜訊，對應至台股細分板塊影響。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="mcp">
+      <h2>5. 統一能力層：13 項 MCP 工具清單 <span class="badge b-blue">stock-platform</span></h2>
+      <p class="lead">實作於 <code>src/stock_platform/core/capabilities.py</code>，經 <code>scripts/run_mcp_server.py</code> 註冊至全域 <code>agy mcp</code>。</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>模組</th>
+              <th>MCP 工具名稱</th>
+              <th>回傳內容與用途</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>股癌輿情</td>
+              <td><code>gooaye_list_episodes</code>、<code>gooaye_get_episode</code>、<code>gooaye_get_section_text</code>、<code>gooaye_search_opinions</code></td>
+              <td>查詢收錄集數、四層完整報告、指定段落 <code>[Pxx]</code> 未改寫原文、跨期檢索標的或題材立場</td>
+            </tr>
+            <tr>
+              <td>台股資金流</td>
+              <td><code>tw_get_money_flow</code>、<code>tw_get_theme_detail</code>、<code>tw_get_margin_highlights</code></td>
+              <td>大盤/期權/廣度/30 板塊潮汐全景、單一板塊成分股鑽取、全市場融資斷頭與高資使用率 Top</td>
+            </tr>
+            <tr>
+              <td>個股研究</td>
+              <td><code>market_analyze_kline</code>、<code>stock_get_full_packet</code></td>
+              <td>即時 0-Token 獨立 K 線技術評分與價位框；5 維度個股完整數據包（含融資、借券、TDCC 大戶）</td>
+            </tr>
+            <tr>
+              <td>總經早報</td>
+              <td><code>macro_get_daily_brief</code></td>
+              <td>取得最新去雜訊總經與 Fed 事件早報（Grade A/B/C + 市場定價 + 台股板塊影響）</td>
+            </tr>
+            <tr>
+              <td>平台與交付</td>
+              <td><code>watchlist_manage</code>、<code>platform_trigger_sync</code>、<code>platform_prepare_html_report</code></td>
+              <td>管理個人自選股、觸發背景同步更新、定位或即時產出 <code>.html</code> 報表並回傳 <code>[[ATTACH]]</code> 附件標籤</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" id="ops">
+      <h2>6. 開機常駐、安全權限與未來擴充 <span class="badge b-amber">Ops &amp; Security</span></h2>
+      <div class="cards">
+        <div class="card">
+          <h3>Windows 開機自動啟動</h3>
+          <ul>
+            <li>Startup 啟動檔：<code>%APPDATA%\...\Startup\StockPlatformAutoStart.vbs</code></li>
+            <li>守護程式：<code>scripts/run_platform_services.py</code>（Windows Named Mutex 單實例防呆、崩潰指數退避重啟、5MB UTF-8 輪替日誌於 <code>logs/</code>）。</li>
+            <li>全程 <code>pythonw.exe</code> + <code>CREATE_NO_WINDOW</code>，完全無黑視窗閃爍。</li>
+            <li>日常管理雙擊：<code>status_stock_platform.bat</code> / <code>restart_stock_platform.bat</code> / <code>stop_stock_platform.bat</code>。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>最小權限安全邊界</h3>
+          <ul>
+            <li><strong>未開啟</strong> <code>--dangerously-skip-permissions</code>。</li>
+            <li><code>config/agy_mcp_settings.json</code> 僅允許 <code>mcp(stock-platform/*)</code> ＋ 唯讀內建工具；未授權寫檔／刪檔／任意終端機指令一律自動拒絕。</li>
+            <li>Discord 附件上傳嚴格白名單限 <code>data/reports/</code> 與 <code>workspace/</code>、安全副檔名、<code>&lt;= 8MB</code>。</li>
+            <li>可於 <code>.env</code> 設定 <code>DISCORD_ALLOWED_USER_IDS</code> 鎖定只回應你本人。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>待辦擴充（docs/todo/backlog.md）</h3>
+          <ul>
+            <li><strong>B 方案遠端儀表板</strong>：Cloudflare Tunnel + Email OTP，不動房東 Router 也能外網瀏覽 <code>:8787</code>。</li>
+            <li><strong>Meta Muse Remote MCP</strong>：經 Cloudflare Tunnel 暴露受驗證 HTTP MCP，對接 Meta Muse。</li>
+            <li><strong>每日自動排程</strong>：Windows Task Scheduler 定時跑早報、盤後資金潮汐與每週股癌更新。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      Stock Platform Architecture v1.0 · 搭配 docs/architecture.md 與 docs/specs/ 同步維護
+    </footer>
+  </main>
+
+  <script>
+    function toggleTheme() {
+      const html = document.documentElement;
+      html.setAttribute('data-theme', html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    }
+  </script>
+</body>
+</html>

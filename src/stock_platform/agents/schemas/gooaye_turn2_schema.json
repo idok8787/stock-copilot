@@ -1,0 +1,42 @@
+{
+  "type": "object",
+  "required": [
+    "coverage",
+    "threads_coverage",
+    "sources",
+    "agreements",
+    "community_additions",
+    "discrepancies"
+  ],
+  "properties": {
+    "coverage": { "type": "string", "enum": ["high", "medium", "low"] },
+    "threads_coverage": { "type": "string", "enum": ["high", "medium", "low"] },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["platform", "title", "url"],
+        "properties": {
+          "platform": { "type": "string", "enum": ["threads", "ptt", "web_note", "other"] },
+          "title": { "type": "string" },
+          "url": { "type": "string" }
+        }
+      }
+    },
+    "agreements": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "網路討論與 Turn 1 層面 3 分析一致的共識"
+    },
+    "community_additions": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "社群額外補充的標的解碼、台股對應或背景資訊"
+    },
+    "discrepancies": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "社群誤讀、遺漏重要 QA 乾貨、或與逐字稿原話 [Pxx] 不符處的勘誤"
+    }
+  }
+}
