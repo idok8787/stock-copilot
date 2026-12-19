@@ -1,0 +1,69 @@
+{
+  "type": "object",
+  "required": [
+    "overview",
+    "recommendations",
+    "avoid_or_wait"
+  ],
+  "properties": {
+    "overview": {
+      "type": "string",
+      "description": "3-4 句總結本集主委方向與台股實際法人籌碼/大戶共振狀況"
+    },
+    "recommendations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "required": [
+          "symbol",
+          "name",
+          "theme",
+          "conviction",
+          "match_type",
+          "rationale",
+          "chip_and_flow_check",
+          "watch_triggers",
+          "risks",
+          "section_ref",
+          "paragraph_ref"
+        ],
+        "properties": {
+          "symbol": { "type": "string", "description": "台股代號（如 2330）" },
+          "name": { "type": "string", "description": "股票名稱" },
+          "theme": { "type": "string", "description": "所屬 tw_themes.yaml 板塊名稱" },
+          "conviction": {
+            "type": "string",
+            "enum": ["high", "medium", "watch"],
+            "description": "high=敘事與籌碼強共振, medium=方向吻合但籌碼部分驗證, watch=題材關聯但位階/籌碼尚待確認"
+          },
+          "match_type": {
+            "type": "string",
+            "enum": ["direct_mention", "community_decoded", "theme_resonance"],
+            "description": "direct_mention=主委直接點名, community_decoded=社群解碼＋板塊命中, theme_resonance=板塊共振量化篩出"
+          },
+          "rationale": { "type": "string", "description": "為何符合主委本集核心邏輯（須明確區分是否為主委原話）" },
+          "chip_and_flow_check": { "type": "string", "description": "嚴格引用候選數據包中的真實外資/投信/融資/千張大戶/漲跌幅數值" },
+          "watch_triggers": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "具體後續驗證指標或觀察條件"
+          },
+          "risks": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "主要反方風險"
+          },
+          "section_ref": { "type": "string" },
+          "paragraph_ref": { "type": "string" }
+        }
+      }
+    },
+    "avoid_or_wait": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "主委有提到方向但目前籌碼明顯偏弱、過熱或建議先觀望的標的/板塊（2-4 條）"
+    }
+  }
+}

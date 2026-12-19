@@ -166,11 +166,61 @@ def render_html_report(
         for s in cd.get("sources", [])
     )
 
+    # Render Layer 5: Turn 3 Theme-Matched Candidate Decision Recommendations
+    cand_rec = analysis.get("candidate_recommendations") or {}
+    layer5_html = ""
+    if cand_rec.get("recommendations"):
+        conv_labels = {"high": ("強共振", "stance-bullish"), "medium": ("部分驗證", "stance-cautious_bullish"), "watch": ("待觀察", "stance-neutral")}
+        match_labels = {
+            "direct_mention": "主委直接點名",
+            "community_decoded": "社群解碼命中",
+            "theme_resonance": "板塊量化共振",
+        }
+        rec_cards = []
+        for rec in cand_rec["recommendations"]:
+            cv_label, cv_cls = conv_labels.get(str(rec.get("conviction", "")), (str(rec.get("conviction", "")), "stance-neutral"))
+            mt_label = match_labels.get(str(rec.get("match_type", "")), str(rec.get("match_type", "")))
+            wt_html = "".join(f"<li>{_e(w)}</li>" for w in rec.get("watch_triggers") or [])
+            rk_html = "".join(f"<li>{_e(r)}</li>" for r in rec.get("risks") or [])
+            rec_cards.append(f"""
+            <div class="stock-card">
+              <div class="stock-head">
+                <div>
+                  <span class="inferred-pill">{_e(mt_label)} · {_e(rec.get('theme', ''))}</span>
+                  <h4>{_e(rec.get('name', ''))} <span class="ticker-badge">{_e(rec.get('symbol', ''))}</span></h4>
+                </div>
+                <div class="stock-right">
+                  <span class="stance-badge {cv_cls}">{_e(cv_label)}</span>
+                  <span class="ref-link">{_e(rec.get('section_ref', ''))} / {_e(rec.get('paragraph_ref', ''))}</span>
+                </div>
+              </div>
+              <p class="thesis"><strong>敘事邏輯：</strong>{_e(rec.get('rationale', ''))}</p>
+              <p class="thesis"><strong>籌碼驗證：</strong>{_e(rec.get('chip_and_flow_check', ''))}</p>
+              {f'<div class="triggers"><strong>觀察指標：</strong><ul>{wt_html}</ul></div>' if wt_html else ''}
+              {f'<div class="triggers"><strong>風險提示：</strong><ul>{rk_html}</ul></div>' if rk_html else ''}
+            </div>
+            """)
+        avoid_html = "".join(f"<li>{_e(x)}</li>" for x in cand_rec.get("avoid_or_wait") or [])
+        avoid_block = f'<div class="takeaways-box" style="margin-top:16px;"><h3>⏳ 建議先觀望／籌碼尚未共振</h3><ul>{avoid_html}</ul></div>' if avoid_html else ""
+        layer5_html = f"""
+    <section id="layer5">
+      <div class="sec-header">
+        <div class="eyebrow">Layer 5 · Theme Resonance & Decision (Turn 3)</div>
+        <h2>板塊共振與延伸標的精選</h2>
+        <p>由 0-Token SQLite 籌碼初篩（外資／投信／融資／千張大戶）後，交由 <code>{_e(cand_rec.get('model') or 'decision')}</code>（effort: <code>{_e(cand_rec.get('effort') or 'medium')}</code>）綜合推薦。</p>
+      </div>
+      <div class="summary-box" style="margin-bottom:16px;">{_e(cand_rec.get('overview', ''))}</div>
+      <div class="stock-grid">{"".join(rec_cards)}</div>
+      {avoid_block}
+    </section>
+        """
+
     session_info = ""
     if meta:
+        t3_part = f" · Turn 3: {_e(meta.get('turn3_seconds'))}s" if meta.get("turn3_seconds") is not None else ""
         session_info = (
             f"AGY Session: {_e(meta.get('conversation_id', ''))[:8]}... · "
-            f"Turn 1: {_e(meta.get('turn1_seconds'))}s · Turn 2: {_e(meta.get('turn2_seconds'))}s"
+            f"Turn 1: {_e(meta.get('turn1_seconds'))}s · Turn 2: {_e(meta.get('turn2_seconds'))}s{t3_part}"
         )
 
     return f"""<!DOCTYPE html>
@@ -525,6 +575,7 @@ def render_html_report(
         <ul>{sources_html}</ul>
       </div>
     </section>
+    {layer5_html}
 
     <div class="footer">
       本報告由本地 Stock Platform × AGY Single-Session Pipeline 自動生成 · 僅供個人學習研究，不構成任何投資建議。
@@ -533,9 +584,14 @@ def render_html_report(
 
   <script>
     const themeBtn = document.getElementById("themeBtn");
+    const savedTheme = localStorage.getItem("sp_theme") || "light";
+    document.documentElement.setAttribute("data-theme", savedTheme);
+    themeBtn.textContent = savedTheme === "dark" ? "切換淺色模式" : "切換深色模式";
     themeBtn.addEventListener("click", () => {{
       const dark = document.documentElement.getAttribute("data-theme") === "dark";
-      document.documentElement.setAttribute("data-theme", dark ? "light" : "dark");
+      const next = dark ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      localStorage.setItem("sp_theme", next);
       themeBtn.textContent = dark ? "切換深色模式" : "切換淺色模式";
     }});
 

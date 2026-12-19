@@ -1,0 +1,55 @@
+# 熱載入 AGY 模型路由設定（修改後免重啟 Discord Bot，下次呼叫自動生效）
+# 優先順序：config/models.yaml > .env（AGY_MODEL_* / AGY_EFFORT / DISCORD_AUTO_DEEP）> 內建預設值
+# effort 可選值：low | medium | high
+
+tiers:
+  text:
+    model: gemini-helium-low
+    effort: low
+  chat:
+    model: gemini-helium-medium
+    effort: medium
+  decision:
+    model: gemini-4-neon-medium
+    effort: medium
+  claude:
+    model: claude-sonnet-5-5-medium
+    effort: low
+
+# 各任務獨立設定：預設繼承 tier，如需單獨覆寫可填入 model / effort
+tasks:
+  gooaye.turn1:
+    tier: text
+    description: 股癌逐字稿 Turn 1（全集讀稿 → 層面 1-3）
+  gooaye.turn2:
+    tier: text
+    description: 股癌逐字稿 Turn 2（社群交叉查核 → 層面 4）
+  gooaye.turn3:
+    tier: decision
+    model: gemini-4-neon-medium
+    effort: medium
+    description: 股癌 Turn 3（板塊共振標的篩選與決策推薦）
+  macro_brief:
+    tier: text
+    description: 總經與 Fed 新聞去雜訊早報（聚類、查證、A/B/C 分級）
+  stock_decision:
+    tier: decision
+    description: 個股五維度進出場決策報告
+  tw_flow_commentary:
+    tier: text
+    description: 台股盤後資金流簡評（--with-ai）
+  discord.chat:
+    tier: chat
+    description: Discord 日常自然語言問答（auto 未升級時）
+  discord.fast:
+    tier: text
+    description: Discord !fast / !mode fast
+  discord.deep:
+    tier: decision
+    description: Discord !deep / !mode deep / auto 自動升級
+  discord.claude:
+    tier: claude
+    description: Discord !claude / !mode claude
+
+discord:
+  auto_deep: true

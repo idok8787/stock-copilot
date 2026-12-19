@@ -12,6 +12,7 @@ from stock_platform.agents.runner import AgentRunner, AgentTurnResult
 SCHEMA_DIR = Path(__file__).resolve().parent.parent / "schemas"
 TURN1_SCHEMA = SCHEMA_DIR / "gooaye_turn1_schema.json"
 TURN2_SCHEMA = SCHEMA_DIR / "gooaye_turn2_schema.json"
+TURN3_SCHEMA = SCHEMA_DIR / "gooaye_turn3_schema.json"
 
 STANCE_LABELS = {
     "bullish": "偏多",
@@ -49,16 +50,22 @@ class GooayeAnalyst:
         effort: str = "low",
         turn1_model: str | None = None,
         turn2_model: str | None = None,
+        turn1_effort: str | None = None,
+        turn2_effort: str | None = None,
+        available_themes: list[str] | None = None,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
+        t1_effort = turn1_effort or effort
+        t2_effort = turn2_effort or effort
         turn1_prompt = self._build_turn1_prompt(
             episode_number=episode_number,
             title=title,
             anchored_transcript_path=anchored_transcript_path,
+            available_themes=available_themes,
         )
         t1: AgentTurnResult = self.runner.run_turn(
             turn1_prompt,
             json_schema_path=TURN1_SCHEMA,
-            effort=effort,
+            effort=t1_effort,
             model=turn1_model,
             timeout_seconds=300,
             cwd=self.workspace_root,
@@ -74,7 +81,7 @@ class GooayeAnalyst:
                 turn2_prompt,
                 conversation_id=t1.conversation_id,
                 json_schema_path=TURN2_SCHEMA,
-                effort=effort,
+                effort=t2_effort,
                 model=turn2_model or turn1_model,
                 timeout_seconds=300,
                 cwd=self.workspace_root,
@@ -106,13 +113,70 @@ class GooayeAnalyst:
         }
         return analysis, meta
 
+    def run_candidate_turn(
+        self,
+        *,
+        conversation_id: str,
+        episode_number: int,
+        title: str,
+        candidate_packet_path: Path,
+        model: str | None = None,
+        effort: str = "medium",
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """Run Turn 3 in the same AGY session: synthesize screened real-chip candidates into recommendations."""
+        prompt = (
+            f"延續同一場分析（你已經讀完股癌 EP{episode_number}「{title}」逐字稿並完成層面 1–4）。\n"
+            f"現在請執行【Turn 3：板塊共振與延伸標的決策精選】。\n"
+            f"請先使用 read_file 完整讀取由本機 SQLite 確定性算出的「板塊候選股籌碼數據包」：{candidate_packet_path}\n"
+            "【嚴格紀律（務必遵守）】\n"
+            "1. 所有收盤價、漲跌幅、外資／投信近 5 日買賣超（億元）、連買賣天數、融資變動、千張大戶比例與變動，"
+            "必須 100% 忠實引用數據包中的真實數值，嚴禁自行編造或憑印象猜測任何數字。\n"
+            "2. 請從候選池中精選 **3–6 檔最值得追蹤研究** 的台股標的填入 `recommendations`：\n"
+            "   - 優先考量「符合本集主委核心方向」＋「實際法人買超／土洋同買／千張大戶增持」產生共振的標的。\n"
+            "   - `match_type` 明確標註：`direct_mention`（主委直接點名）、`community_decoded`（Turn 2 社群解碼命中板塊）、`theme_resonance`（板塊方向＋量化籌碼篩出）。\n"
+            "   - `rationale` 必須坦白區分「主委原話點名」還是「依族群方向＋籌碼延伸」。\n"
+            "3. 在 `avoid_or_wait` 誠實列出 2–4 條「主委有聊到方向，但目前法人賣超、融資過熱或籌碼尚未共振」建議先觀望的標的／板塊。\n"
+            "4. 全程繁體中文，嚴格輸出符合 JSON Schema 的純 JSON。"
+        )
+        t3: AgentTurnResult = self.runner.run_turn(
+            prompt,
+            conversation_id=conversation_id,
+            json_schema_path=TURN3_SCHEMA,
+            effort=effort,
+            model=model,
+            timeout_seconds=300,
+            cwd=self.workspace_root,
+        )
+        assert t3.parsed_json is not None, "Turn 3 did not return structured JSON."
+        result = {
+            "generated_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
+            "model": model,
+            "effort": effort,
+            **t3.parsed_json,
+        }
+        t3_meta = {
+            "turn3_model": model,
+            "turn3_effort": effort,
+            "turn3_seconds": round(t3.duration_seconds, 2),
+            "turn3_usage": t3.usage,
+        }
+        return result, t3_meta
+
     @staticmethod
     def _build_turn1_prompt(
         *,
         episode_number: int,
         title: str,
         anchored_transcript_path: Path,
+        available_themes: list[str] | None = None,
     ) -> str:
+        themes_instruction = ""
+        if available_themes:
+            themes_str = "、".join(available_themes)
+            themes_instruction = (
+                "- 額外欄位（matched_themes）：請從下列台股細分板塊名稱中，挑出本集主委有討論到方向或受影響的板塊（通常 2–6 個，名稱必須**一字不差**），"
+                f"供後續 0-Token 量化籌碼初篩使用：\n  [{themes_str}]\n"
+            )
         return (
             f"你是專業的台美股投資研究分析師。請使用 read_file 完整讀取股癌 EP{episode_number}（{title}）"
             f"的帶錨點逐字稿檔案：{anchored_transcript_path}\n"
@@ -126,7 +190,8 @@ class GooayeAnalyst:
             "- 層面 3（stock_analyses + investment_takeaways）：\n"
             "  * direct_mention：主委直接點名的個股／指數／公司，附立場、論點、觀察風險與原話摘錄。\n"
             "  * ai_inferred：若主委聊到產業趨勢或未明講代號的供應鏈／題材，延伸整理 1-3 組值得研究的台美股候選方向，並於 thesis 開頭明寫「【非主委點名，依逐字稿邏輯延伸】」。\n"
-            "  * investment_takeaways：3-4 條可執行的研究觀察筆記（結尾註明非投資建議）。"
+            "  * investment_takeaways：3-4 條可執行的研究觀察筆記（結尾註明非投資建議）。\n"
+            f"{themes_instruction}"
         )
 
     @staticmethod
@@ -251,5 +316,40 @@ def render_markdown_report(analysis: dict[str, Any], meta: dict[str, Any] | None
             lines.extend(["", "### 參考來源"])
             for src in cd["sources"]:
                 lines.append(f"- [{src.get('platform')}] {src.get('title')} — {src.get('url')}")
+
+    cand_rec = analysis.get("candidate_recommendations")
+    if cand_rec and cand_rec.get("recommendations"):
+        conv_labels = {"high": "強共振", "medium": "部分驗證", "watch": "待觀察"}
+        match_labels = {
+            "direct_mention": "主委直接點名",
+            "community_decoded": "社群解碼",
+            "theme_resonance": "板塊量化共振",
+        }
+        lines.extend(
+            [
+                "",
+                "---",
+                "",
+                "## 5️⃣ 板塊共振與延伸標的精選（Turn 3 決策模型）",
+                "",
+                f"- **模型**：`{cand_rec.get('model') or '-'}`（effort: `{cand_rec.get('effort') or '-'}`）",
+                "",
+                f"> {cand_rec.get('overview', '')}",
+                "",
+                "| 標的 | 板塊 | 共振度 | 來源 | 敘事邏輯 | 籌碼與資金驗證 |",
+                "| --- | --- | --- | --- | --- | --- |",
+            ]
+        )
+        for rec in cand_rec["recommendations"]:
+            cv = conv_labels.get(rec.get("conviction", ""), rec.get("conviction", ""))
+            mt = match_labels.get(rec.get("match_type", ""), rec.get("match_type", ""))
+            lines.append(
+                f"| **{rec.get('name')}** (`{rec.get('symbol')}`) | {rec.get('theme')} | `{cv}` | `{mt}` | "
+                f"{rec.get('rationale')} | {rec.get('chip_and_flow_check')} |"
+            )
+        if cand_rec.get("avoid_or_wait"):
+            lines.extend(["", "### ⏳ 建議先觀望／籌碼尚未共振"])
+            for item in cand_rec["avoid_or_wait"]:
+                lines.append(f"- {item}")
 
     return "\n".join(lines).strip() + "\n"

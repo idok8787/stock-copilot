@@ -72,6 +72,24 @@
       "type": "array",
       "items": { "type": "string" },
       "description": "整理成可執行的研究思考與觀察清單（非投資建議）"
+    },
+    "matched_themes": {
+      "type": "array",
+      "description": "對應 config/tw_themes.yaml 的台股細分板塊清單（用於後續 0-Token 量化初篩與 Turn 3 標的推薦）",
+      "items": {
+        "type": "object",
+        "required": ["theme_name", "stance", "reason", "section_ref", "paragraph_ref"],
+        "properties": {
+          "theme_name": { "type": "string", "description": "必須完全符合提供的 tw_themes.yaml 板塊名稱" },
+          "stance": {
+            "type": "string",
+            "enum": ["bullish", "cautious_bullish", "neutral", "cautious_bearish", "bearish", "mention_only"]
+          },
+          "reason": { "type": "string", "description": "為何對應到此板塊（1-2 句）" },
+          "section_ref": { "type": "string" },
+          "paragraph_ref": { "type": "string" }
+        }
+      }
     }
   }
 }

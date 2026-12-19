@@ -9,6 +9,7 @@ Used by:
 
 from __future__ import annotations
 
+import html as _html
 import json
 import re
 import subprocess
@@ -29,6 +30,88 @@ from stock_platform.storage.gooaye_db import GooayeStore
 from stock_platform.storage.macro_db import MacroBriefStore
 from stock_platform.storage.platform_db import PlatformStore
 from stock_platform.storage.tw_flow_db import TwFlowStore
+
+
+def _wrap_custom_html(body_html: str, *, title: str) -> str:
+    """Wrap a custom Discord/AGY HTML fragment in the unified Stock Platform theme."""
+    safe_title = _html.escape(title)
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+    return f"""<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{safe_title}</title>
+  <style>
+    :root {{
+      --bg: #f4f7fb; --surface: #ffffff; --surface-alt: #eef3fa; --border: #dce4f0;
+      --text: #152033; --muted: #5a6b82; --accent: #2563eb; --accent-soft: #dbeafe;
+      --tw-up: #dc2626; --tw-down: #15803d; --amber: #b45309;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }}
+    [data-theme="dark"] {{
+      --bg: #0a101f; --surface: #111a2e; --surface-alt: #17233b; --border: #243352;
+      --text: #e6edf7; --muted: #94a3b8; --accent: #60a5fa; --accent-soft: rgba(59,130,246,.2);
+      --tw-up: #f87171; --tw-down: #4ade80; --amber: #fbbf24;
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    }}
+    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+    body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif; background: var(--bg); color: var(--text); line-height: 1.66; }}
+    .topbar {{ position: sticky; top: 0; z-index: 30; backdrop-filter: blur(12px); background: color-mix(in srgb, var(--surface) 90%, transparent); border-bottom: 1px solid var(--border); }}
+    .topbar-inner {{ max-width: 1080px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }}
+    .brand {{ font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 8px; }}
+    .pill {{ background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 800; padding: 2px 9px; border-radius: 999px; }}
+    .btn {{ border: 1px solid var(--border); background: var(--surface-alt); color: var(--text); padding: 6px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 700; cursor: pointer; }}
+    .container {{ max-width: 1080px; margin: 0 auto; padding: 22px 20px 64px; }}
+    .report-body {{ background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px 24px; box-shadow: var(--shadow); }}
+    .report-body h1 {{ font-size: 22px; margin-bottom: 12px; }}
+    .report-body h2 {{ font-size: 18px; margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); color: var(--accent); }}
+    .report-body h3 {{ font-size: 15.5px; margin: 16px 0 8px; }}
+    .report-body p {{ margin-bottom: 10px; font-size: 14.5px; }}
+    .report-body ul, .report-body ol {{ margin: 8px 0 12px 20px; font-size: 14.5px; }}
+    .report-body li {{ margin-bottom: 6px; }}
+    .report-body blockquote {{ background: var(--surface-alt); border-left: 4px solid var(--accent); border-radius: 8px; padding: 12px 14px; margin: 12px 0; }}
+    .report-body table {{ width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; display: block; overflow-x: auto; }}
+    .report-body th, .report-body td {{ border: 1px solid var(--border); padding: 8px 10px; text-align: left; white-space: nowrap; }}
+    .report-body th {{ background: var(--surface-alt); font-weight: 700; }}
+    .report-body code {{ background: var(--surface-alt); padding: 1px 6px; border-radius: 5px; font-family: Consolas, monospace; font-size: 12.8px; }}
+    .foot {{ margin-top: 22px; text-align: center; font-size: 12px; color: var(--muted); }}
+    @media (max-width: 640px) {{
+      .container {{ padding: 14px 12px 48px; }}
+      .report-body {{ padding: 16px 14px; border-radius: 12px; }}
+    }}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand"><span>{safe_title}</span><span class="pill">自訂報告</span></div>
+      <button class="btn" id="themeBtn" type="button">🌙 深色模式</button>
+    </div>
+  </header>
+  <main class="container">
+    <article class="report-body">
+      {body_html}
+    </article>
+    <div class="foot">產出時間：{now_str} · 台股投資情報平台統一版型 · 僅供研究參考，非投資建議</div>
+  </main>
+  <script>
+    (function() {{
+      const saved = localStorage.getItem("sp_theme") || "light";
+      document.documentElement.setAttribute("data-theme", saved);
+      const btn = document.getElementById("themeBtn");
+      const sync = (t) => {{
+        document.documentElement.setAttribute("data-theme", t);
+        localStorage.setItem("sp_theme", t);
+        if (btn) btn.textContent = t === "dark" ? "☀️ 淺色模式" : "🌙 深色模式";
+      }};
+      sync(saved);
+      if (btn) btn.addEventListener("click", () => sync(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
+    }})();
+  </script>
+</body>
+</html>
+"""
 
 
 @dataclass(slots=True)
@@ -246,7 +329,7 @@ class CapabilityRegistry:
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=360,
+            timeout=600,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         return {
@@ -335,10 +418,12 @@ class CapabilityRegistry:
         elif rtype == "custom_html":
             html_content = str(args.get("html_content") or "").strip()
             if not html_content:
-                return {"ready": False, "error": "report_type='custom_html' 需要提供完整的 html_content。"}
+                return {"ready": False, "error": "report_type='custom_html' 需要提供內容（HTML 片段或完整 HTML）。"}
             safe_stem = re.sub(r"[^A-Za-z0-9_\-]+", "_", target or "custom_report").strip("_") or "custom_report"
             ts = datetime.now().strftime("%Y%m%d_%H%M%S")
             cand = exports_dir / f"{safe_stem}_{ts}.html"
+            if "<html" not in html_content.lower():
+                html_content = _wrap_custom_html(html_content, title=safe_stem.replace("_", " "))
             cand.write_text(html_content, encoding="utf-8")
             out_path = cand
 
@@ -356,6 +441,67 @@ class CapabilityRegistry:
             "file_path": resolved,
             "size_kb": round(out_path.stat().st_size / 1024, 1),
             "attach_tag": f"[[ATTACH: {resolved}]]",
+        }
+
+    def _market_get_live_quotes(self, args: dict[str, Any]) -> dict[str, Any]:
+        """0-Token deterministic intraday quote fetcher (Yahoo Finance chart API, .TW + .TWO fallback)."""
+        import requests
+
+        raw_syms = args.get("symbols") or []
+        if isinstance(raw_syms, str):
+            raw_syms = [s.strip() for s in raw_syms.split(",") if s.strip()]
+        symbols = [str(s).strip().upper() for s in raw_syms if str(s).strip()]
+        if not symbols:
+            return {"quotes": {}, "errors": ["symbols 不可為空"]}
+
+        headers = {"User-Agent": "Mozilla/5.0"}
+        quotes: dict[str, dict[str, Any]] = {}
+        errors: dict[str, str] = {}
+
+        for sym in symbols[:30]:
+            candidates = [sym] if "." in sym else [f"{sym}.TW", f"{sym}.TWO"]
+            fetched = None
+            last_err = ""
+            for ticker in candidates:
+                url = f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}?interval=5m&range=1d"
+                try:
+                    resp = requests.get(url, headers=headers, timeout=8)
+                    if resp.status_code != 200:
+                        last_err = f"HTTP {resp.status_code}"
+                        continue
+                    data = resp.json()
+                    res_list = (data.get("chart") or {}).get("result") or []
+                    if not res_list:
+                        last_err = "no result"
+                        continue
+                    meta = res_list[0].get("meta") or {}
+                    price = meta.get("regularMarketPrice")
+                    prev = meta.get("chartPreviousClose") or meta.get("previousClose")
+                    if price is None:
+                        continue
+                    chg_pct = round(((float(price) - float(prev)) / float(prev)) * 100, 2) if prev else 0.0
+                    fetched = {
+                        "symbol": sym,
+                        "ticker": ticker,
+                        "price": round(float(price), 2),
+                        "prev_close": round(float(prev), 2) if prev else None,
+                        "change_pct": chg_pct,
+                        "volume": int(meta.get("regularMarketVolume") or 0),
+                        "currency": meta.get("currency") or "TWD",
+                        "market_time": meta.get("regularMarketTime"),
+                    }
+                    break
+                except Exception as exc:
+                    last_err = str(exc)
+            if fetched:
+                quotes[sym] = fetched
+            else:
+                errors[sym] = last_err or "quote unavailable"
+
+        return {
+            "fetched_at": datetime.now().isoformat(timespec="seconds"),
+            "quotes": quotes,
+            "errors": errors,
         }
 
     def _register_all(self) -> None:
@@ -514,9 +660,27 @@ class CapabilityRegistry:
                             "enum": ["tw_flow", "macro", "gooaye", "kline", "stock_decision", "custom_html"],
                         },
                         "target": {"type": "string", "description": "股票代號(如 2330)、股癌集數(如 710 或 latest)或 custom_html 檔名前綴"},
-                        "html_content": {"type": "string", "description": "僅 report_type='custom_html' 時提供，必須為單檔離線、手機友善 RWD HTML"},
+                        "html_content": {"type": "string", "description": "僅 report_type='custom_html' 時提供；可直接給內容 HTML 片段（系統會自動套用平台淺/深色一致版型），亦可給完整 HTML"},
                     },
                 },
                 handler=self._platform_prepare_html_report,
+            )
+        )
+        self.register(
+            Capability(
+                name="market_get_live_quotes",
+                description="0-Token 盤中即時報價查詢（支援上市 .TW 與上櫃 .TWO），供 5 分鐘監控規則與停損檢查使用。",
+                input_schema={
+                    "type": "object",
+                    "required": ["symbols"],
+                    "properties": {
+                        "symbols": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "台股代號清單，例如 ['2330', '2317', '3653']",
+                        }
+                    },
+                },
+                handler=self._market_get_live_quotes,
             )
         )

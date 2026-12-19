@@ -24,8 +24,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run Phase 3 5-Dimension Stock Decision pipeline.")
     parser.add_argument("symbol", help="Taiwan stock symbol (e.g. 2330, 3653, 5274)")
     parser.add_argument("--period", default="1y", help="K-line lookback period (default: 1y)")
-    parser.add_argument("--model", default="decision", help="Model tier (decision/claude/chat/text) or explicit agy model ID (default: decision)")
-    parser.add_argument("--effort", default="medium", choices=["low", "medium", "high"], help="AGY reasoning effort")
+    parser.add_argument("--model", default=None, help="Override model tier/ID (default: config/models.yaml stock_decision)")
+    parser.add_argument("--effort", default=None, choices=["low", "medium", "high"], help="Override AGY reasoning effort")
     args = parser.parse_args()
 
     print(f"[1/3] Gathering deterministic 3A(K-Line) + 3B(Fundamentals) + 3C(Chips & Gooaye) for {args.symbol} ...")
@@ -59,10 +59,11 @@ def main() -> None:
         f"Pullback={plan['pullback_entry_zone']} Stop={plan['pullback_stop_loss']}"
     )
 
-    policy = ModelPolicy.from_env(ROOT)
-    chosen_model = policy.resolve(args.model)
-    print(f"[2/3] Checking AGY quota and running single-session 5D decision synthesis (model={chosen_model}) ...")
-    runner = AgyCliRunner(default_cwd=ROOT, default_effort=args.effort, default_model=chosen_model)
+    policy = ModelPolicy.from_config(ROOT)
+    task_cfg = policy.resolve_task("stock_decision", model_override=args.model, effort_override=args.effort)
+    chosen_model, chosen_effort = task_cfg.model, task_cfg.effort
+    print(f"[2/3] Checking AGY quota and running single-session 5D decision synthesis (model={chosen_model}, effort={chosen_effort}) ...")
+    runner = AgyCliRunner(default_cwd=ROOT, default_effort=chosen_effort, default_model=chosen_model)
     ok, msg = runner.check_quota(model_name=chosen_model, min_five_hour_pct=15, min_weekly_pct=10)
     if not ok:
         raise SystemExit(f"[QUOTA GUARD] Aborted AGY synthesis: {msg}")
@@ -72,7 +73,7 @@ def main() -> None:
         symbol=sym,
         stock_name=name,
         packet_summary_path=packet_path,
-        effort=args.effort,
+        effort=chosen_effort,
         model=chosen_model,
     )
 

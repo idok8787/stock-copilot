@@ -1,3 +1,4 @@
 discord.py>=2.3.0
 python-dotenv>=1.0.0
 requests>=2.31.0
+faster-whisper>=1.1.0  # SoundOn RSS 本地音檔轉逐字稿 CPU 備援（若未放置 Vulkan whisper-cli.exe）

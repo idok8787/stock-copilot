@@ -27,6 +27,8 @@ def main() -> None:
     parser.add_argument("--days", type=int, default=8, help="Number of recent trading days to ensure in SQLite (default: 8).")
     parser.add_argument("--end-date", type=str, default=None, help="End calendar date YYYY-MM-DD (default: today).")
     parser.add_argument("--with-ai", action="store_true", help="Also generate a concise post-market briefing via local agy.exe.")
+    parser.add_argument("--model", default=None, help="Override model tier/ID for --with-ai (default: config/models.yaml tw_flow_commentary).")
+    parser.add_argument("--effort", default=None, choices=["low", "medium", "high"], help="Override AGY reasoning effort for --with-ai.")
     parser.add_argument("--force", action="store_true", help="Refetch dates even if already in SQLite.")
     args = parser.parse_args()
 
@@ -120,21 +122,22 @@ def main() -> None:
 
     ai_commentary: str | None = None
     if args.with_ai:
-        policy = ModelPolicy.from_env(ROOT)
-        text_model = policy.text_model
-        runner = AgyCliRunner(default_cwd=ROOT, default_effort="low", default_model=text_model)
+        policy = ModelPolicy.from_config(ROOT)
+        task_cfg = policy.resolve_task("tw_flow_commentary", model_override=args.model, effort_override=args.effort)
+        text_model, text_effort = task_cfg.model, task_cfg.effort
+        runner = AgyCliRunner(default_cwd=ROOT, default_effort=text_effort, default_model=text_model)
         ok, msg = runner.check_quota(model_name=text_model, min_five_hour_pct=20, min_weekly_pct=10)
         if not ok:
             print(f"      [QUOTA GUARD] Skipped AI commentary: {msg}")
         else:
-            print(f"      [AGY] Generating concise post-market flow commentary via {text_model} ...")
+            print(f"      [AGY] Generating concise post-market flow commentary via {text_model} (effort={text_effort}) ...")
             res = runner.run_turn(
                 f"你是台股籌碼與板塊資金流分析師。請使用 read_file 讀取 {json_path}，"
                 "嚴格只根據檔案內的真實數據（禁止自己編造數字），用繁體中文寫一段 250-350 字的盤後資金流簡評："
                 "1) 今日大盤量價、外資/投信與融資動向定調；2) 資金最明顯湧入與撤出哪幾個板塊；"
                 "3) 土洋同買與土洋對作透露的選股線索；4) 明日觀察重點（註明非投資建議）。",
                 model=text_model,
-                effort="low",
+                effort=text_effort,
                 timeout_seconds=120,
                 cwd=ROOT,
             )

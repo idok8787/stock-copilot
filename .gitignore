@@ -11,6 +11,7 @@ config/*.local.json
 # Runtime data, SQLite databases & generated reports
 data/
 logs/
+tools/whisper-vulkan/
 workspace/exports/
 *.db
 *.db-shm

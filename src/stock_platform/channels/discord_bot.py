@@ -24,7 +24,7 @@ from typing import Any
 import discord
 from dotenv import load_dotenv
 
-from stock_platform.agents.model_policy import ModelPolicy
+from stock_platform.agents.model_policy import ModelPolicyManager
 from stock_platform.agents.runner import AgyCliRunner, AgentTurnResult
 from stock_platform.channels.base import ChannelAdapter, OutboundMessage
 from stock_platform.core.capabilities import CapabilityRegistry
@@ -393,8 +393,9 @@ class StockDiscordBot(ChannelAdapter):
         self.allowed_channels = _parse_id_set(os.environ.get("DISCORD_ALLOWED_CHANNEL_IDS"))
         self.require_mention = os.environ.get("DISCORD_REQUIRE_MENTION", "false").lower() == "true"
         self.agy_effort = os.environ.get("AGY_EFFORT", "low").strip() or "low"
-        self.model_policy = ModelPolicy.from_env(self.root)
-        # Keep backward compatibility if user explicitly sets legacy AGY_MODEL
+        self.policy_manager = ModelPolicyManager(self.root)
+        # Keep backward compatibility for startup display / legacy AGY_MODEL
+        self.model_policy = self.policy_manager.current()
         self.agy_model = os.environ.get("AGY_MODEL", "").strip() or self.model_policy.chat_model
         self.min_five_hour_pct = int(os.environ.get("AGY_MIN_FIVE_HOUR_PCT", "10"))
         self.default_show_trace = os.environ.get("DISCORD_SHOW_TRACE", "true").strip().lower() != "false"
@@ -444,6 +445,10 @@ class StockDiscordBot(ChannelAdapter):
             "`gooaye_search_opinions`, `macro_get_daily_brief`, `watchlist_manage`, `platform_trigger_sync`, `platform_prepare_html_report`）。\n"
             "2. 你具備 `discord-html-report` Skill：當使用者需要看視覺化圖表、儀表板、K 線圖、或明確要求傳 `.html` 檔案在手機看時，"
             "請呼叫 `platform_prepare_html_report` 取得檔案路徑，並在回覆最後加上 `[[ATTACH: <file_path>]]`，Discord Bot 會自動把該 `.html` 檔以附件傳給使用者！\n"
+            "3. **嚴禁繞過官方管線**：當使用者要求「整理最新股癌／某集股癌」、「跑今日總經早報」、「更新資金流」或「做某檔個股完整決策」時，"
+            "如果 SQLite 尚無最新資料（先用 `gooaye_list_episodes` / `macro_get_daily_brief` 檢查），"
+            "**必須呼叫 `platform_trigger_sync(target=\"gooaye\" | \"macro\" | \"tw_flow\" | \"stock_decision\")`** 跑完整官方管線並產生正式報告存入 `data/reports/`，"
+            "之後再用對應的 `report_type` 附加 HTML；**禁止用 `search_web` + `custom_html` 自己拼簡版替代官方報告**。\n"
             "【回答紀律】\n"
             "- 所有股價、指標、外資/投信金額、融資、集保千張大戶、營收財報與股癌觀點必須 100% 來自工具真實回傳，嚴禁編造數字。\n"
             "- 涉及分析判斷時，請先用 2–3 行精簡列出 `🧭 研判脈絡`（說明你交叉比對了哪幾個維度的數據、為何得出結論），再給出重點結論與價位/行動建議，讓使用者清楚你的思考邏輯。\n"
@@ -551,24 +556,26 @@ class StockDiscordBot(ChannelAdapter):
             return True
 
         if cmd == "!mode":
+            policy = self.policy_manager.current()
+            self.model_policy = policy
             if args and args[0].lower() in ("auto", "fast", "deep", "claude"):
                 new_mode = args[0].lower()
                 self._channel_mode[channel_key] = new_mode
                 labels = {
-                    "auto": f"自動分級（日常 `{self.model_policy.chat_model}`，決策自動升 `{self.model_policy.decision_model}`）",
-                    "fast": f"極致省流（一律 `{self.model_policy.text_model}`）",
-                    "deep": f"深度決策（一律 `{self.model_policy.decision_model}`）",
-                    "claude": f"Claude 獨立額度池（一律 `{self.model_policy.claude_model}`）",
+                    "auto": f"自動分級（日常 `{policy.resolve_task('discord.chat').model}`，決策自動升 `{policy.resolve_task('discord.deep').model}`）",
+                    "fast": f"極致省流（一律 `{policy.resolve_task('discord.fast').model}`）",
+                    "deep": f"深度決策（一律 `{policy.resolve_task('discord.deep').model}`）",
+                    "claude": f"Claude 獨立額度池（一律 `{policy.resolve_task('discord.claude').model}`）",
                 }
                 await message.channel.send(f"🎛️ 本頻道模型模式已切換為 **`{new_mode}`**：{labels[new_mode]}")
             else:
                 cur = self._channel_mode.get(channel_key, "auto")
                 await message.channel.send(
-                    f"🎛️ **目前本頻道模型模式：`{cur}`**\n"
-                    f"• `auto`：日常 `{self.model_policy.chat_model}` ＋ 決策/整理自動升 `{self.model_policy.decision_model}`（推薦）\n"
-                    f"• `fast`：極致省額度 `{self.model_policy.text_model}`\n"
-                    f"• `deep`：一律深度模型 `{self.model_policy.decision_model}`\n"
-                    f"• `claude`：改用獨立額度池 `{self.model_policy.claude_model}`\n"
+                    f"🎛️ **目前本頻道模型模式：`{cur}`**（已熱載入 `config/models.yaml`）\n"
+                    f"• `auto`：日常 `{policy.resolve_task('discord.chat').model}` ＋ 決策/整理自動升 `{policy.resolve_task('discord.deep').model}`（推薦）\n"
+                    f"• `fast`：極致省額度 `{policy.resolve_task('discord.fast').model}`\n"
+                    f"• `deep`：一律深度模型 `{policy.resolve_task('discord.deep').model}`\n"
+                    f"• `claude`：改用獨立額度池 `{policy.resolve_task('discord.claude').model}`\n"
                     "切換指令：`!mode auto` / `!mode fast` / `!mode deep` / `!mode claude`（也可單次用 `!fast`、`!deep`、`!claude` 前綴）"
                 )
             return True
@@ -824,23 +831,27 @@ class StockDiscordBot(ChannelAdapter):
                 forced_tier = "claude"
                 content = content[8:].strip()
 
+            policy = self.policy_manager.current()
+            self.model_policy = policy
             ch_mode = forced_tier or self._channel_mode.get(channel_key, "auto")
             if ch_mode == "fast":
-                turn_model = self.model_policy.text_model
+                task_cfg = policy.resolve_task("discord.fast")
                 tier_label = "極速省流"
             elif ch_mode == "deep":
-                turn_model = self.model_policy.decision_model
+                task_cfg = policy.resolve_task("discord.deep")
                 tier_label = "深度決策"
             elif ch_mode == "claude":
-                turn_model = self.model_policy.claude_model
+                task_cfg = policy.resolve_task("discord.claude")
                 tier_label = "Claude獨立池"
             else:
-                if self.model_policy.should_escalate_to_decision(content):
-                    turn_model = self.model_policy.decision_model
+                if policy.should_escalate_to_decision(content):
+                    task_cfg = policy.resolve_task("discord.deep")
                     tier_label = "自動升級·決策"
                 else:
-                    turn_model = self.model_policy.chat_model
+                    task_cfg = policy.resolve_task("discord.chat")
                     tier_label = "日常省流"
+            turn_model = task_cfg.model
+            turn_effort = task_cfg.effort
 
             async with lock:
                 show_trace = self._channel_trace_override.get(channel_key, self.default_show_trace)
@@ -900,16 +911,34 @@ class StockDiscordBot(ChannelAdapter):
                         conv_id = existing["conversation_id"] if existing else None
                         prompt = content if conv_id else self._build_assistant_bootstrap_prompt(content)
 
-                        result = await asyncio.to_thread(
-                            self.runner.run_turn_stream,
-                            prompt,
-                            on_event=_on_stream_event,
-                            conversation_id=conv_id,
-                            model=turn_model,
-                            effort=self.agy_effort,
-                            timeout_seconds=240,
-                            cwd=self.agy_workspace,
-                        )
+                        try:
+                            result = await asyncio.to_thread(
+                                self.runner.run_turn_stream,
+                                prompt,
+                                on_event=_on_stream_event,
+                                conversation_id=conv_id,
+                                model=turn_model,
+                                effort=turn_effort,
+                                timeout_seconds=240,
+                                cwd=self.agy_workspace,
+                            )
+                        except RuntimeError as exc:
+                            err_lower = str(exc).lower()
+                            if conv_id and "conversation" in err_lower and "not found" in err_lower:
+                                self.registry.platform_store.clear_session(channel_key)
+                                fresh_prompt = self._build_assistant_bootstrap_prompt(content)
+                                result = await asyncio.to_thread(
+                                    self.runner.run_turn_stream,
+                                    fresh_prompt,
+                                    on_event=_on_stream_event,
+                                    conversation_id=None,
+                                    model=turn_model,
+                                    effort=turn_effort,
+                                    timeout_seconds=240,
+                                    cwd=self.agy_workspace,
+                                )
+                            else:
+                                raise
                         self.registry.platform_store.upsert_session(channel_key, result.conversation_id)
 
                         # 2) Snapshot quota AFTER turn & compute exact per-question consumption
